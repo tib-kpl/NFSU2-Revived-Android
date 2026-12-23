@@ -125,8 +125,8 @@
     <string name="diag_title">Diagnostics et rapport de bug</string>
     <string name="opt_storage">Emplacement des fichiers du jeu</string>
     <string name="storage_internal">Stockage interne</string>
-<string name="storage_app_button">Stockage de l'app (interne / carte SD)</string>
-<string name="storage_app_title">Installer les fichiers du jeu dans le dossier de l'app</string>
+<string name="storage_app_button">Stockage de l’app (interne / carte SD)</string>
+<string name="storage_app_title">Installer les fichiers du jeu dans le dossier de l’app</string>
 <string name="storage_app_internal">Stockage interne</string>
 <string name="storage_app_sd">Carte SD / USB</string>
 <string name="storage_app_free">%1$s Go libres</string>
