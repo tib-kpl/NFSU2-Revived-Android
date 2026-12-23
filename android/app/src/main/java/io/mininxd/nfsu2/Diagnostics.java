@@ -326,6 +326,7 @@ final class Diagnostics {
 
     private static byte[] getInputLogBytes(Context ctx) {
         String[] paths = {
+            new File(LauncherActivity.gameRoot(ctx), "input_log.txt").getAbsolutePath(),
             "/sdcard/nfsu2/input_log.txt",
             "/sdcard/NFSU2/input_log.txt",
             "/storage/emulated/0/nfsu2/input_log.txt",

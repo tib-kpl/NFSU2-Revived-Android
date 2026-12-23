@@ -66,7 +66,7 @@ public final class LauncherActivity extends Activity {
 
     private LinearLayout optionsList;
     private TextView status;
-    private Button play, access, downloadFiles, chooseLocation;
+    private Button play, access, downloadFiles, chooseLocation, appStorage;
     private Button btnPresetPerformance, btnPresetBalanced, btnPresetOriginal, btnPresetCustom;
     public static Context sAppContext = null;
     public static String sCustomGamePath = null;
@@ -282,6 +282,13 @@ public final class LauncherActivity extends Activity {
         chooseParams.topMargin = dp(4);
         card.addView(chooseLocation, chooseParams);
 
+        // The app's own folder Android/data/<package>/files on the internal storage or an SD card: no all-files access needed.
+        appStorage = actionButton(getString(R.string.storage_app_button), false);
+        appStorage.setOnClickListener(view -> showAppStorageDialog());
+        LinearLayout.LayoutParams appStorageParams = new LinearLayout.LayoutParams(-1, dp(42));
+        appStorageParams.topMargin = dp(4);
+        card.addView(appStorage, appStorageParams);
+
         play = actionButton(getString(R.string.play), true);
         play.setOnClickListener(view -> play());
         LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(-1, dp(54));
@@ -480,6 +487,7 @@ public final class LauncherActivity extends Activity {
                 main.post(() -> status.setText(getString(R.string.extracting_files)));
                 // The archive holds a top-level nfsu2 folder; a custom folder named differently is filled directly.
                 File custom = GameOptions.customGameDir();
+                if (custom == null && sCustomGamePath != null && !sCustomGamePath.trim().isEmpty()) custom = new File(sCustomGamePath);
                 if (custom == null) extractZip(targetZip, Environment.getExternalStorageDirectory());
                 else extractZip(targetZip, custom, "nfsu2/");
 
@@ -1321,6 +1329,45 @@ public final class LauncherActivity extends Activity {
         return path;
     }
 
+    /** An app-specific external folder (Android/data/<package>/files, internal or SD card) needs no storage permission. */
+    public static boolean rootIsAppDir(Context context) {
+        if (context == null) return false;
+        File root = gameRoot(context);
+        return root != null && root.getAbsolutePath().contains("/Android/data/" + context.getPackageName() + "/");
+    }
+
+    /** Lists the mounted volumes' app folders with their free space; picking one makes it the game folder. */
+    private void showAppStorageDialog() {
+        File[] dirs = getExternalFilesDirs(null);
+        List<File> volumes = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        File current = gameRoot(this);
+        int checked = -1;
+        for (int i = 0; dirs != null && i < dirs.length; i++) {
+            File dir = dirs[i];
+            if (dir == null || !Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(dir))) continue;
+            if (!dir.isDirectory() && !dir.mkdirs()) continue;
+            if (dir.equals(current)) checked = volumes.size();
+            volumes.add(dir);
+            names.add(getString(i == 0 ? R.string.storage_app_internal : R.string.storage_app_sd)
+                    + (i > 1 ? " " + i : "") + " - " + getString(R.string.storage_app_free,
+                    String.format(java.util.Locale.US, "%.1f", dir.getUsableSpace() / 1073741824.0)));
+        }
+        if (volumes.isEmpty()) {
+            message(getString(R.string.storage_app_title), getString(R.string.storage_folder_invalid));
+            return;
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.storage_app_title)
+                .setSingleChoiceItems(names.toArray(new String[0]), checked, (d, which) -> {
+                    setCustomGameRoot(volumes.get(which));
+                    d.dismiss();
+                    refresh();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
     private void showChooseLocationDialog() {
         File current = gameRoot(this);
         android.widget.EditText input = new android.widget.EditText(this);
@@ -1909,6 +1956,7 @@ public final class LauncherActivity extends Activity {
     }
 
     private boolean allowed() {
+        if (rootIsAppDir(this)) return true;
         return Build.VERSION.SDK_INT >= 30 ? Environment.isExternalStorageManager()
             : checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
